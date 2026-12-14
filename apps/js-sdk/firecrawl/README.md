@@ -152,7 +152,7 @@ const status = await app.getCrawlStatus(start.id);
 
 ### Extracting structured data from URLs
 
-Use `extract` with a prompt and schema. Zod 4 schemas (`zod@^4.6.6`) are supported directly and converted to JSON Schema; you can also pass a JSON Schema object. Zod 3 schemas are rejected with an error, as are Zod types that JSON Schema cannot represent (such as `z.date()`, `z.bigint()` or `.transform()`); use JSON-compatible types like `z.string()` instead.
+Use `extract` with a prompt and schema. Zod 4 schemas (`zod@^4.6.6`) are supported directly and converted to JSON Schema; you can also pass a JSON Schema object. Zod 3 schemas are rejected with an error. Fields using types that JSON Schema cannot represent (such as `z.date()`, `z.bigint()` or `.transform()`) are sent unconstrained, so the returned value may not match that type; prefer JSON-compatible types like `z.string()` for them.
 
 ```js
 import { Firecrawl } from 'firecrawl';
