@@ -44,12 +44,12 @@ jobs:
       TEST_SUITE_WEBSITE: http://127.0.0.1:4321
       TEST_API_KEY: test
       TEST_TEAM_ID: bypass
-      # The fork's own OpenAI-compatible model server (reached via its public
-      # address), so AI tests go through the Chat Completions routing.
+      # An OpenAI-compatible endpoint configured via secrets, so AI tests
+      # exercise the Chat Completions routing for OPENAI_BASE_URL.
       OPENAI_API_KEY: ${{ matrix.ai == 'openai' && secrets.OPENAI_API_KEY || '' }}
       OPENAI_BASE_URL: ${{ matrix.ai == 'openai' && secrets.OPENAI_BASE_URL || '' }}
       MODEL_NAME: ${{ matrix.ai == 'openai' && secrets.MODEL_NAME || '' }}
-      # The model server is behind Cloudflare Access; send its service token.
+      # Optional auth-proxy headers for that endpoint, built from secrets.
       OPENAI_HEADERS: ${{ matrix.ai == 'openai' && secrets.CF_ACCESS_CLIENT_ID && format('{{"CF-Access-Client-Id":"{0}","CF-Access-Client-Secret":"{1}"}}', secrets.CF_ACCESS_CLIENT_ID, secrets.CF_ACCESS_CLIENT_SECRET) || '' }}
       SEARXNG_ENDPOINT: ${{ matrix.search == 'searxng' && 'http://localhost:3434' || '' }}
       PLAYWRIGHT_MICROSERVICE_URL: ${{ matrix.engine == 'playwright' && 'http://localhost:3003/scrape' || '' }}

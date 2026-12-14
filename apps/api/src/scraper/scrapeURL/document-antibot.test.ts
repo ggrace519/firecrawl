@@ -95,7 +95,7 @@ describe("document anti-bot handling", () => {
     expect(documentScrape).toHaveBeenCalledTimes(1);
   });
 
-  it("retries through the prefetch path when a file-prefetch engine is enabled", async () => {
+  it("keeps retrying instead of failing fast when a file-prefetch engine is enabled", async () => {
     const prefetchScrape = vi.fn(async (): Promise<EngineScrapeResult> => {
       throw new AddFeatureError(["document"]);
     });

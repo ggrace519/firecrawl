@@ -118,6 +118,7 @@ describe("OPENAI_HEADERS", () => {
 
     expect(received).toHaveLength(1);
     expect(received[0]["cf-access-client-id"]).toBeUndefined();
+    expect(received[0]["cf-access-client-secret"]).toBeUndefined();
   });
 
   it("routes requests to Chat Completions when OPENAI_BASE_URL is set", async () => {
