@@ -34,12 +34,13 @@ overrides:
   diff: "^8.0.3"
   ajv: "^8.18.0"
   fast-xml-builder: ">=1.1.6 <2.0.0"
-  # GHSA-474x-hrwr-fgx4: fixed in >=5.11.3. Bounded <6.0.0; cannot resolve to 6.x.
-  "fast-xml-parser": ">=5.11.3 <6.0.0"
+  # GHSA-474x-hrwr-fgx4: fixed in 5.11.3. GHSA-7cfw-w2rf-f3jc: fixed in
+  # 5.12.1. Bounded <6.0.0; cannot resolve to 6.x.
+  "fast-xml-parser": ">=5.12.1 <6.0.0"
   fast-uri: "3.1.9"
   # GHSA-3g3m-2fjr-6pw4: every 9.x to 14.0.1 is affected; fixed in 14.0.2.
-  # Bounded <15.0.0.
-  "glob@>=9.0.0 <14.0.2": ">=14.0.2 <15.0.0"
+  # GHSA-qxr8-q827-836c / GHSA-c6wh-w8c3-cv3g: fixed in 14.0.6. Bounded <15.0.0.
+  "glob@>=9.0.0 <14.0.6": ">=14.0.6 <15.0.0"
   "js-yaml@>=3.0.0 <3.15.2": "3.15.2"
   "js-yaml@>=4.0.0 <4.3.2": "4.3.2"
   # GHSA-6pq8-jhm2-2vcw: fixed in 6.16.1. Bounded <7.0.0.
