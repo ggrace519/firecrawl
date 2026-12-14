@@ -173,8 +173,8 @@ importers:
         specifier: ^29.1.1
         version: 29.1.1(@noble/hashes@1.8.0)
       koffi:
-        specifier: ^2.9.0
-        version: 2.9.0
+        specifier: ^2.16.4
+        version: 2.16.4
       marked:
         specifier: ^14.1.2
         version: 14.1.2
@@ -2963,8 +2963,8 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
-  koffi@2.9.0:
-    resolution: {integrity: sha512-KCsuJ2gM58n6bNdR2Z7gqsh/3TchxxQFbVgax2/UvAjRTgwNSYAJDx9E3jrkBP4jEDHWRCfE47Y2OG+/fiSvEw==}
+  koffi@2.16.4:
+    resolution: {integrity: sha512-EE31wJCADvsUntlzrbWvSh9Eii6hRJRWYSREWqWnKT+f3j0PWt7cFp7Gzb6FKtEk/yBIJu/HxfzfDl+FcDp1Sg==}
 
   kuler@2.0.0:
     resolution: {integrity: sha512-Xq9nH7KlWZmXAtodXDDRE7vs6DU1gTU8zYDHDiWLSip45Egwq3plLHzPn27NgvzL2r1LMPC1vdqh98sQxtqj4A==}
@@ -6163,7 +6163,7 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
 
-  koffi@2.9.0: {}
+  koffi@2.16.4: {}
 
   kuler@2.0.0: {}
 

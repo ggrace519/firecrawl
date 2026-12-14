@@ -163,7 +163,7 @@
     "ipaddr.js": "^2.2.0",
     "joplin-turndown-plugin-gfm": "^1.0.12",
     "jsdom": "^29.1.1",
-    "koffi": "^2.9.0",
+    "koffi": "^2.16.4",
     "marked": "^14.1.2",
     "multer": "^2.5.0",
     "ollama-ai-provider-v2": "^4.1.0",

@@ -67,7 +67,9 @@ class GoMarkdownConverter {
   private constructor() {
     const lib = koffi.load(HTML_TO_MARKDOWN_PATH);
     this.free = lib.func("FreeCString", "void", ["string"]);
-    const cstn = "CString:" + crypto.randomUUID();
+    // Current koffi (2.16) rejects type names containing ':' or '-'; keep the
+    // name identifier-like.
+    const cstn = "CString_" + crypto.randomUUID().replaceAll("-", "_");
     const freedResultString = koffi.disposable(cstn, "string", this.free);
     this.convert = lib.func("ConvertHTMLToMarkdown", freedResultString, [
       "string",
