@@ -26,9 +26,9 @@ function isZodV4Schema(schema: unknown): boolean {
 
 /**
  * Converts a Zod 4 schema to a draft-07 JSON Schema; any non-Zod value is
- * returned unchanged. Throws for Zod 3 schemas, and for Zod 4 schemas that use
- * types JSON Schema cannot represent, rather than sending the API a schema
- * that silently constrains nothing.
+ * returned unchanged. Throws for Zod 3 schemas. Fields whose types JSON Schema
+ * cannot represent (z.date(), z.bigint(), .transform(), ...) become `{}`
+ * (unconstrained) while the rest of the schema is kept.
  */
 export function zodSchemaToJsonSchema(schema: unknown): Record<string, unknown> | unknown {
   if (!isZodSchema(schema)) {
@@ -42,11 +42,14 @@ export function zodSchemaToJsonSchema(schema: unknown): Record<string, unknown> 
   }
 
   try {
-    return zod.toJSONSchema(schema as zod.ZodType, { target: "draft-07" }) as Record<string, unknown>;
+    return zod.toJSONSchema(schema as zod.ZodType, {
+      target: "draft-07",
+      unrepresentable: "any",
+    }) as Record<string, unknown>;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Could not convert the Zod schema to JSON Schema: ${reason}. Use types JSON Schema can represent (for example z.string() instead of z.date()), or pass a JSON Schema object.`,
+      `Could not convert the Zod schema to JSON Schema: ${reason}. Pass a JSON Schema object instead.`,
     );
   }
 }

@@ -69,13 +69,17 @@ describe("zodSchemaToJson utility", () => {
     expect(() => zodSchemaToJsonSchema(v3Schema)).toThrow(/zod@\^4/);
   });
 
-  test("zodSchemaToJsonSchema throws instead of sending an empty schema for unrepresentable types", () => {
-    for (const schema of [
-      z.object({ publishedAt: z.date() }),
-      z.object({ size: z.string().transform((s) => s.length) }),
-      z.object({ id: z.bigint() }),
-    ]) {
-      expect(() => zodSchemaToJsonSchema(schema)).toThrow(/Could not convert the Zod schema to JSON Schema/);
+  test("zodSchemaToJsonSchema keeps the schema and leaves unrepresentable fields unconstrained", () => {
+    for (const [field, type] of [
+      ["publishedAt", z.date()],
+      ["size", z.string().transform((s) => s.length)],
+      ["id", z.bigint()],
+    ] as const) {
+      const result = zodSchemaToJsonSchema(z.object({ title: z.string(), [field]: type })) as Record<string, any>;
+      expect(result.type).toBe("object");
+      expect(result.properties.title).toEqual({ type: "string" });
+      expect(result.properties[field]).toEqual({});
+      expect(result.required).toEqual(["title", field]);
     }
   });
 
