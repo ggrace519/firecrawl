@@ -2,6 +2,7 @@ import { describe, test, expect } from "vitest";
 import { ensureNoV1Options, ensureValidFormats, ensureValidScrapeOptions } from "../../../v2/utils/validation";
 import type { FormatOption } from "../../../v2/types";
 import { z } from "zod";
+import { z as z3 } from "zod/v3";
 
 describe("v2 utils: validation", () => {
   const scrapeLevel = {
@@ -75,6 +76,13 @@ describe("v2 utils: validation", () => {
     const jsonFmt = formats[0] as any;
     expect(typeof jsonFmt.schema).toBe("object");
     expect(jsonFmt.schema?.properties).toBeTruthy();
+  });
+
+  test("ensureValidFormats: rejects a Zod 3 schema", () => {
+    const formats: FormatOption[] = [
+      { type: "json", prompt: "extract", schema: z3.object({ title: z3.string() }) } as any,
+    ];
+    expect(() => ensureValidFormats(formats)).toThrow(/Zod 3 schemas are not supported/);
   });
 
   test("ensureValidFormats: screenshot quality must be non-negative number", () => {

@@ -1,5 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { z } from "zod";
+import { z as z3 } from "zod/v3";
 import {
   isZodSchema,
   zodSchemaToJsonSchema,
@@ -56,6 +57,26 @@ describe("zodSchemaToJson utility", () => {
     const arrayResult = zodSchemaToJsonSchema(z.array(z.number())) as Record<string, unknown>;
     expect(arrayResult.type).toBe("array");
     expect(arrayResult.items).toBeDefined();
+  });
+
+  test("isZodSchema still detects Zod 3 schemas so they can be rejected", () => {
+    expect(isZodSchema(z3.object({ name: z3.string() }))).toBe(true);
+  });
+
+  test("zodSchemaToJsonSchema rejects Zod 3 schemas with an upgrade message", () => {
+    const v3Schema = z3.object({ name: z3.string() });
+    expect(() => zodSchemaToJsonSchema(v3Schema)).toThrow(/Zod 3 schemas are not supported/);
+    expect(() => zodSchemaToJsonSchema(v3Schema)).toThrow(/zod@\^4/);
+  });
+
+  test("zodSchemaToJsonSchema throws instead of sending an empty schema for unrepresentable types", () => {
+    for (const schema of [
+      z.object({ publishedAt: z.date() }),
+      z.object({ size: z.string().transform((s) => s.length) }),
+      z.object({ id: z.bigint() }),
+    ]) {
+      expect(() => zodSchemaToJsonSchema(schema)).toThrow(/Could not convert the Zod schema to JSON Schema/);
+    }
   });
 
   test("zodSchemaToJsonSchema passes through non-Zod values unchanged", () => {
