@@ -130,20 +130,23 @@ export function ensureValidParseFormats(formats?: ParseFormatOption[]): void {
 
   for (const fmt of formats) {
     if (typeof fmt === "string") {
-      if (fmt === "json") {
+      // The type already excludes these, but JavaScript callers can still
+      // pass them, so check against the plain string at runtime.
+      const name: string = fmt;
+      if (name === "json") {
         throw new Error("json format must be an object with { type: 'json', prompt, schema }");
       }
-      if (fmt === "screenshot") {
+      if (name === "screenshot") {
         throw new Error("parse does not support screenshot format");
       }
-      if (fmt === "changeTracking") {
+      if (name === "changeTracking") {
         throw new Error("parse does not support changeTracking format");
       }
-      if (fmt === "branding") {
+      if (name === "branding") {
         throw new Error("parse does not support branding format");
       }
-      if (fmt === "audio" || fmt === "video") {
-        throw new Error(`parse does not support ${fmt} format`);
+      if (name === "audio" || name === "video") {
+        throw new Error(`parse does not support ${name} format`);
       }
       continue;
     }

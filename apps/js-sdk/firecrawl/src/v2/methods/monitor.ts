@@ -21,6 +21,8 @@ type ApiResponse<T> = {
   data?: T;
   id?: string;
   error?: string;
+  /** Next-page URL; the check-detail endpoint returns it at the top level. */
+  next?: string | null;
 };
 
 function queryString(params?: Record<string, unknown>): string {
