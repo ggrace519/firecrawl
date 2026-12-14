@@ -1,8 +1,10 @@
 import * as zod from "zod";
-import { zodToJsonSchema as zodToJsonSchemaLib } from "zod-to-json-schema";
 
-type SchemaConverter = (schema: unknown, params?: { target?: string }) => unknown;
-
+/**
+ * Detects Zod schemas of either major version. Zod 3 schemas are still
+ * detected so that zodSchemaToJsonSchema can reject them with a clear error
+ * instead of sending the schema object to the API unconverted.
+ */
 export function isZodSchema(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const schema = value as Record<string, unknown>;
@@ -22,35 +24,30 @@ function isZodV4Schema(schema: unknown): boolean {
   return "_zod" in schema && typeof (schema as Record<string, unknown>)._zod === "object";
 }
 
-function tryZodV4Conversion(schema: unknown): Record<string, unknown> | null {
-  if (!isZodV4Schema(schema)) return null;
-
-  try {
-    const toJSONSchema = (zod as Record<string, unknown>).toJSONSchema;
-    if (typeof toJSONSchema === "function") {
-      return (toJSONSchema as SchemaConverter)(schema, { target: "draft-07" }) as Record<string, unknown>;
-    }
-  } catch {
-    // V4 conversion not available
-  }
-
-  return null;
-}
-
+/**
+ * Converts a Zod 4 schema to a draft-07 JSON Schema; any non-Zod value is
+ * returned unchanged. Throws for Zod 3 schemas, and for Zod 4 schemas that use
+ * types JSON Schema cannot represent, rather than sending the API a schema
+ * that silently constrains nothing.
+ */
 export function zodSchemaToJsonSchema(schema: unknown): Record<string, unknown> | unknown {
   if (!isZodSchema(schema)) {
     return schema;
   }
 
-  const v4Result = tryZodV4Conversion(schema);
-  if (v4Result) {
-    return v4Result;
+  if (!isZodV4Schema(schema)) {
+    throw new Error(
+      'Zod 3 schemas are not supported. Upgrade to Zod 4 ("zod@^4.6.6") and pass a Zod 4 schema, or pass a JSON Schema object.',
+    );
   }
 
   try {
-    return zodToJsonSchemaLib(schema as Parameters<typeof zodToJsonSchemaLib>[0]) as Record<string, unknown>;
-  } catch {
-    return schema;
+    return zod.toJSONSchema(schema as zod.ZodType, { target: "draft-07" }) as Record<string, unknown>;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Could not convert the Zod schema to JSON Schema: ${reason}. Use types JSON Schema can represent (for example z.string() instead of z.date()), or pass a JSON Schema object.`,
+    );
   }
 }
 
