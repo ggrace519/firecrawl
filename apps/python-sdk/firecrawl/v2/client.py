@@ -87,6 +87,7 @@ from .methods import research as research_module
 from .methods import feedback as feedback_module
 from .methods.research_docs import (
     CLIENT_INSPECT_PAPER_DOC,
+    CLIENT_LOOKUP_PROTEIN_DOC,
     CLIENT_READ_PAPER_DOC,
     CLIENT_RELATED_PAPERS_DOC,
     CLIENT_SEARCH_GITHUB_DOC,
@@ -355,6 +356,10 @@ class FirecrawlClient:
     def related_papers(self, paper_id: str, intent: str, **kwargs):
         return research_module.related_papers(self.http_client, paper_id, intent, **kwargs)
 
+    @doc(CLIENT_LOOKUP_PROTEIN_DOC)
+    def lookup_protein(self, protein: str, **kwargs):
+        return research_module.lookup_protein(self.http_client, protein, **kwargs)
+
     @doc(CLIENT_SEARCH_GITHUB_DOC)
     def search_github(self, query: str, **kwargs):
         return research_module.search_github(self.http_client, query, **kwargs)
@@ -520,6 +525,8 @@ class FirecrawlClient:
         query: str,
         *,
         sources: Optional[List[SourceOption]] = None,
+        lane: Optional[Literal["instant", "ultra"]] = None,
+        enrichment: Optional[bool] = None,
         domain_tools: Optional[bool] = None,
         tool_detail: Optional[Literal["compact", "summary", "full"]] = None,
         categories: Optional[List[CategoryOption]] = None,
@@ -542,6 +549,8 @@ class FirecrawlClient:
 
         Args:
             query: Search query string
+            lane: "instant" (default) is the standard rate; "ultra" also calls
+                paid sources, up to 20 credits a search
             tool_detail: "compact" (default) returns provider, capability and description; "summary" adds metadata and a follow-up request; "full" includes contracts.
             limit: Maximum number of results to return (default: 5)
             tbs: Time-based search filter
@@ -563,6 +572,8 @@ class FirecrawlClient:
         request = SearchRequest(
             query=query,
             sources=sources,
+            lane=lane,
+            enrichment=enrichment,
             domain_tools=domain_tools,
             tool_detail=tool_detail,
             categories=categories,

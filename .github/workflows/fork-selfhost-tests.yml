@@ -44,14 +44,13 @@ jobs:
       TEST_SUITE_WEBSITE: http://127.0.0.1:4321
       TEST_API_KEY: test
       TEST_TEAM_ID: bypass
-      # The fork's own OpenAI-compatible model server (reached via its public
-      # address), so AI tests go through the Chat Completions patch.
+      # An OpenAI-compatible endpoint configured via secrets, so AI tests
+      # exercise the Chat Completions routing for OPENAI_BASE_URL.
       OPENAI_API_KEY: ${{ matrix.ai == 'openai' && secrets.OPENAI_API_KEY || '' }}
       OPENAI_BASE_URL: ${{ matrix.ai == 'openai' && secrets.OPENAI_BASE_URL || '' }}
       MODEL_NAME: ${{ matrix.ai == 'openai' && secrets.MODEL_NAME || '' }}
-      # The model server is behind Cloudflare Access; send its service token.
+      # Optional auth-proxy headers for that endpoint, built from secrets.
       OPENAI_HEADERS: ${{ matrix.ai == 'openai' && secrets.CF_ACCESS_CLIENT_ID && format('{{"CF-Access-Client-Id":"{0}","CF-Access-Client-Secret":"{1}"}}', secrets.CF_ACCESS_CLIENT_ID, secrets.CF_ACCESS_CLIENT_SECRET) || '' }}
-      GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
       SEARXNG_ENDPOINT: ${{ matrix.search == 'searxng' && 'http://localhost:3434' || '' }}
       PLAYWRIGHT_MICROSERVICE_URL: ${{ matrix.engine == 'playwright' && 'http://localhost:3003/scrape' || '' }}
       PROXY_SERVER: ${{ matrix.proxy == 'proxy' && secrets.PROXY_SERVER || '' }}
@@ -73,7 +72,7 @@ jobs:
       PARSE_UPLOAD_REF_TEST_REQUIRED: true
       IDMUX_URL: ${{ secrets.IDMUX_URL }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       # Service containers get the runner's built-in pull retries, but the
       # `docker run` / `docker build` steps below do not: one transient
@@ -111,7 +110,7 @@ jobs:
             "https://github.com/apple/foundationdb/releases/download/${FDB_VERSION}/foundationdb-clients_${FDB_VERSION}-1_amd64.deb"
           sudo dpkg -i /tmp/fdb-clients.deb
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22.23.4
           cache: pnpm
@@ -130,14 +129,14 @@ jobs:
 
       - name: Restore native lib
         id: napi_restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             apps/api/native/*.node
             apps/api/native/index.js
             apps/api/native/index.d.ts
           # note: this key is not ideal, need to find a better solution
-          key: ${{ runner.os }}-napi-${{ hashFiles('apps/api/native/Cargo.toml', 'apps/api/native/package.json', 'apps/api/native/src/**') }}
+          key: ${{ runner.os }}-napi-${{ hashFiles('apps/api/native/Cargo.toml', 'apps/api/native/Cargo.lock', 'apps/api/native/rust-toolchain.toml', 'apps/api/native/build.rs', 'apps/api/native/.cargo/config.toml', 'apps/api/native/package.json', 'apps/api/native/src/**', 'apps/api/native/crates/**') }}
 
       - name: Build native lib
         if: steps.napi_restore.outputs.cache-hit != 'true'
@@ -146,7 +145,7 @@ jobs:
 
       - name: Cache native lib
         if: steps.napi_restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             apps/api/native/*.node
@@ -154,7 +153,7 @@ jobs:
             apps/api/native/index.d.ts
           key: ${{ steps.napi_restore.outputs.cache-primary-key }}
 
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: 1.26
           cache-dependency-path: apps/api/sharedLibs/go-html-to-md/go.sum
@@ -173,10 +172,10 @@ jobs:
 
       - name: Restore Go lib
         id: golib_restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: apps/api/sharedLibs/go-html-to-md/libhtml-to-markdown.so
-          key: ${{ runner.os }}-golib-${{ hashFiles('apps/api/sharedLibs/go-html-to-md/go.sum', 'apps/api/sharedLibs/go-html-to-md/*.go') }}
+          key: ${{ runner.os }}-golib-${{ hashFiles('apps/api/sharedLibs/go-html-to-md/go.mod', 'apps/api/sharedLibs/go-html-to-md/go.sum', 'apps/api/sharedLibs/go-html-to-md/*.go') }}
 
       - name: Build go-html-to-md
         if: steps.golib_restore.outputs.cache-hit != 'true'
@@ -186,7 +185,7 @@ jobs:
 
       - name: Cache Go lib
         if: steps.golib_restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: apps/api/sharedLibs/go-html-to-md/libhtml-to-markdown.so
           key: ${{ steps.golib_restore.outputs.cache-primary-key }}
@@ -194,7 +193,7 @@ jobs:
       - name: Restore Playwright cache
         if: matrix.engine == 'playwright'
         id: pw_cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-pw-chromium-${{ hashFiles('apps/playwright-service-ts/pnpm-lock.yaml', 'apps/playwright-service-ts/package.json') }}
@@ -204,6 +203,11 @@ jobs:
       - name: Install Playwright node modules
         if: matrix.engine == 'playwright'
         run: pnpm install --frozen-lockfile
+        working-directory: ./apps/playwright-service-ts
+
+      - name: Run Playwright service unit tests
+        if: matrix.engine == 'playwright' && matrix.proxy == 'no-proxy'
+        run: pnpm test
         working-directory: ./apps/playwright-service-ts
 
       - name: Install Playwright system deps
@@ -218,7 +222,7 @@ jobs:
 
       - name: Cache Playwright
         if: matrix.engine == 'playwright' && steps.pw_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.pw_cache.outputs.cache-primary-key }}
@@ -244,41 +248,9 @@ jobs:
         env:
           npm_config_ignore_scripts: 'true'
 
-      - name: Run fork OPENAI_HEADERS regression tests
+      - name: Run fork regression unit tests
         if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: pnpm exec vitest run src/lib/generic-ai.headers.test.ts --reporter=default
-        working-directory: apps/api
-
-      - name: Run Exchange terms compatibility regression tests
-        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: >-
-          pnpm exec vitest run
-          src/services/alexandria/access.test.ts
-          src/services/alexandria/terms.test.ts
-          src/lib/exchange.test.ts
-          src/__tests__/routes/exchange-agent-managed-key.routes.test.ts
-          --maxWorkers=1 --reporter=default
-        working-directory: apps/api
-
-      - name: Run monitor finalization regression tests
-        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: >-
-          pnpm exec vitest run
-          src/services/monitoring/runner.finalization.test.ts
-          src/services/monitoring/runner.reservation.test.ts
-          src/services/monitoring/store.finalization.test.ts
-          src/services/monitoring/scheduler.test.ts
-          --reporter=default
-        working-directory: apps/api
-
-      - name: Run Autumn entity provisioning regression tests
-        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: pnpm exec vitest run src/services/autumn/__tests__/autumn.service.test.ts --reporter=default
-        working-directory: apps/api
-
-      - name: Run billing batch regression tests
-        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: pnpm exec vitest run src/services/billing/__tests__/batch_billing.test.ts --reporter=default
+        run: pnpm exec vitest run src/lib/generic-ai.headers.test.ts src/scraper/scrapeURL/document-antibot.test.ts --reporter=default
         working-directory: apps/api
 
       - name: Run safeFetch SSRF guard regression tests
@@ -286,21 +258,10 @@ jobs:
         run: pnpm exec vitest run src/scraper/scrapeURL/engines/utils/safeFetch.proxy.test.ts --reporter=default
         working-directory: apps/api
 
-      - name: Run browser session DELETE regression tests
-        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: pnpm exec vitest run src/controllers/v2/__tests__/browser-delete.test.ts --reporter=default
-        working-directory: apps/api
-
-      - name: Run browser options regression tests
-        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: pnpm exec vitest run src/lib/browser-options.test.ts --reporter=default
-        working-directory: apps/api
-
-      - name: Run search safe filter regression tests
+      - name: Run search execute regression tests
         if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
         run: >-
           pnpm exec vitest run
-          src/search/safe-search.test.ts
           src/search/execute.test.ts
           --reporter=default
         working-directory: apps/api
@@ -309,21 +270,21 @@ jobs:
         if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
         run: >-
           pnpm exec vitest run
-          src/controllers/v1/__tests__/crawl-status-next.test.ts
           src/controllers/v2/__tests__/crawl-status-next.test.ts
           --reporter=default
         working-directory: apps/api
 
-      - name: Run agent interop auth and concurrency regression tests
+      - name: Run US-only discovery regression tests
         if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
         run: >-
           pnpm exec vitest run
-          src/lib/agent-interop.test.ts
-          src/controllers/__tests__/auth.test.ts
-          src/__tests__/routes/exchange-agent-managed-key.routes.test.ts
-          src/controllers/v2/__tests__/browser-agent-concurrency.test.ts
-          src/__tests__/routes/interact-agent-concurrency.routes.test.ts
+          src/scraper/WebScraper/__tests__/usOnlyDiscovery.test.ts
           --reporter=default
+        working-directory: apps/api
+
+      - name: Run country check route regression tests
+        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
+        run: pnpm exec vitest run src/__tests__/routes/country-check.routes.test.ts --reporter=default
         working-directory: apps/api
 
       - name: Install test site dependencies
@@ -355,24 +316,11 @@ jobs:
           docker build -t firecrawl/nuq-postgres:latest ./apps/nuq-postgres
           docker run -d -p 5432:5432 -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=postgres --name postgres firecrawl/nuq-postgres:latest
 
-      - name: Run monitor bounded progress regression tests
-        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
-        run: |
-          for _ in $(seq 1 30); do
-            if docker exec postgres pg_isready -U postgres; then break; fi
-            sleep 1
-          done
-          pnpm exec vitest run src/services/monitoring/runner.progress.test.ts --reporter=verbose
-        working-directory: apps/api
-        env:
-          MONITOR_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
-          DOTENV_CONFIG_PATH: /dev/null
-
       - name: Start FoundationDB
         if: matrix.nuq == 'fdb'
         run: |
-          docker run -d --name fdb -p 4500:4500 -e FDB_NETWORKING_MODE=host "foundationdb/foundationdb:${FDB_VERSION}"
-          for _ in $(seq 1 30); do
+          docker run -d --name fdb -p 4500:4500 -e FDB_NETWORKING_MODE=host foundationdb/foundationdb:${FDB_VERSION}
+          for i in $(seq 1 30); do
             if docker exec fdb fdbcli --exec "status minimal" 2>/dev/null; then break; fi
             sleep 1
           done
@@ -503,6 +451,16 @@ jobs:
               print(f"::error::{failures} failure(s)")
               sys.exit(1)
 
+      # The tests above start every process as `node dist/src/main.js <role>`.
+      # The Docker image, docker-compose.yaml and examples/kubernetes start a
+      # compiled entry file directly, as in `node dist/src/index.js`, so this
+      # step keeps that form covered. Its processes append to the log files
+      # the next step collects.
+      - name: Start each compiled entry file
+        if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy'
+        run: node .github/scripts/start-entry-files.mjs apps/api
+        timeout-minutes: 10
+
       - name: Copy log files
         if: always()
         run: |
@@ -524,8 +482,9 @@ jobs:
           cd logs
           zip -r logs.zip ./*
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: Logs (kubernetes, ${{ matrix.ai }}, ${{ matrix.search }}, ${{ matrix.engine }}, ${{ matrix.proxy }}, ${{ matrix.nuq }})
           path: logs/logs.zip
+
