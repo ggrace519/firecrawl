@@ -1,5 +1,10 @@
 import { describe, test, expect } from "vitest";
-import { ensureNoV1Options, ensureValidFormats, ensureValidScrapeOptions } from "../../../v2/utils/validation";
+import {
+  ensureNoV1Options,
+  ensureValidFormats,
+  ensureValidParseFormats,
+  ensureValidScrapeOptions,
+} from "../../../v2/utils/validation";
 import type { FormatOption } from "../../../v2/types";
 import { z } from "zod";
 
@@ -157,6 +162,36 @@ describe("v2 utils: validation", () => {
       { type: "changeTracking", modes: ["json"], schema: schema.shape } as any,
     ];
     expect(() => ensureValidFormats(formats)).toThrow(/\.shape property/i);
+  });
+
+  describe("ensureValidParseFormats", () => {
+    test("accepts supported string and object formats", () => {
+      expect(() =>
+        ensureValidParseFormats(["markdown", "html", { type: "json", prompt: "extract" }] as any),
+      ).not.toThrow();
+    });
+
+    test.each(["screenshot", "changeTracking", "branding", "audio", "video"])(
+      "rejects unsupported string format %s at runtime",
+      (fmt) => {
+        expect(() => ensureValidParseFormats([fmt] as any)).toThrow(
+          `parse does not support ${fmt} format`,
+        );
+      },
+    );
+
+    test("rejects a bare json string format", () => {
+      expect(() => ensureValidParseFormats(["json"] as any)).toThrow(/json format must be an object/);
+    });
+
+    test.each(["screenshot", "changeTracking", "branding", "audio", "video"])(
+      "rejects unsupported object format %s at runtime",
+      (type) => {
+        expect(() => ensureValidParseFormats([{ type }] as any)).toThrow(
+          `parse does not support ${type} format`,
+        );
+      },
+    );
   });
 });
 

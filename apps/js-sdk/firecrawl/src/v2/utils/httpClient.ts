@@ -146,7 +146,7 @@ export class HttpClient {
 
   post<T = any>(
     endpoint: string,
-    body: Record<string, unknown>,
+    body: object,
     options?: RequestOptions,
   ) {
     return this.request<T>({
