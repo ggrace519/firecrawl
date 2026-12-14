@@ -151,6 +151,24 @@ type BuiltDocumentMetadata = Document["metadata"] & {
 const optionLockdownSchema = z.object({ lockdown: z.boolean() });
 const optionMaxAgeSchema = z.object({ maxAge: z.number() });
 
+/**
+ * PDF and document anti-bot blocks and proxy failures are only recoverable by
+ * re-fetching the file through an engine that prefetches files via a browser
+ * handoff. Without one (e.g. self-hosted), clearing the file flag just lets
+ * fetch re-download the same response, the specialty check re-adds the flag,
+ * and the scrape ping-pongs until the retry limit, surfacing a misleading
+ * SCRAPE_RETRY_LIMIT instead of the real cause. Fail on the first occurrence.
+ */
+function failWithoutFilePrefetchEngine(error: Error, logger: Logger): void {
+  if (!hasFilePrefetchEngine()) {
+    logger.warn(
+      "File download failed and no file-prefetch engine is available to retry it; failing without retry",
+      { error },
+    );
+    throw error;
+  }
+}
+
 function getOptionLockdown(options: ScrapeOptions): boolean {
   const parsed = optionLockdownSchema.safeParse(options);
   return parsed.success && parsed.data.lockdown;
@@ -1737,6 +1755,7 @@ export async function scrapeURL(
                 );
                 throw error;
               } else {
+                failWithoutFilePrefetchEngine(error, meta.logger);
                 retryTracker.record("pdf_antibot", error);
                 meta.logger.debug(
                   "PDF was blocked by anti-bot, prefetching with chrome-cdp",
@@ -1760,6 +1779,7 @@ export async function scrapeURL(
                 );
                 throw error;
               } else {
+                failWithoutFilePrefetchEngine(error, meta.logger);
                 retryTracker.record("pdf_fetch_proxy", error);
                 meta.logger.debug(
                   "PDF direct download failed at the proxy, prefetching with chrome-cdp",
@@ -1783,20 +1803,8 @@ export async function scrapeURL(
                   "Document was prefetched and still blocked by antibot, failing",
                 );
                 throw error;
-              } else if (!hasFilePrefetchEngine()) {
-                // The only recovery for a document anti-bot block is to re-fetch
-                // the document through an engine that prefetches files via a
-                // browser handoff. Without one (e.g. self-hosted) that retry can
-                // never succeed: dropping the "document" flag just lets fetch
-                // re-download the same response, specialtyScrapeCheck re-adds the
-                // flag, and we ping-pong until the retry limit — surfacing a
-                // misleading SCRAPE_RETRY_LIMIT(document_antibot) instead of the
-                // real cause. Fail fast and honestly on the first occurrence.
-                meta.logger.warn(
-                  "Document blocked by anti-bot and no file-prefetch engine is available; failing without retry",
-                );
-                throw error;
               } else {
+                failWithoutFilePrefetchEngine(error, meta.logger);
                 retryTracker.record("document_antibot", error);
                 meta.logger.debug(
                   "Document was blocked by anti-bot, prefetching with chrome-cdp",
@@ -1816,6 +1824,7 @@ export async function scrapeURL(
                 );
                 throw error;
               } else {
+                failWithoutFilePrefetchEngine(error, meta.logger);
                 retryTracker.record("document_fetch_proxy", error);
                 meta.logger.debug(
                   "Document direct download failed at the proxy, prefetching with chrome-cdp",
