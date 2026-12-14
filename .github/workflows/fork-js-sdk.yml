@@ -1,0 +1,55 @@
+# Fork-owned: upstream's test-js-sdk.yml only runs on PRs into main and on
+# paid runners, so the JS SDK's unit tests never ran on this fork's PRs into
+# develop. This runs the SDK's type check, unit tests and build instead. The
+# e2e job is left out: it needs a live API and upstream's private network.
+name: Fork JS SDK
+
+on:
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - apps/js-sdk/firecrawl/**
+      - .github/workflows/fork-js-sdk.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ci=${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Type check, unit tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./apps/js-sdk/firecrawl
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+        with:
+          version: 11.4.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.23.4
+          cache: pnpm
+          cache-dependency-path: ./apps/js-sdk/firecrawl/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm run typecheck
+
+      - name: Unit tests
+        run: pnpm run test:unit
+
+      - name: Build
+        run: pnpm run build
