@@ -75,6 +75,32 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Service containers get the runner's built-in pull retries, but the
+      # `docker run` / `docker build` steps below do not: one transient
+      # registry error (e.g. a 504 from the Docker Hub token endpoint) would
+      # fail the job before any test runs. Pre-pull the registry images those
+      # steps need with retries so they use the local copy.
+      # nuq-postgres is built locally, so pull its base image instead; keep
+      # the tag in step with FROM in apps/nuq-postgres/Dockerfile.
+      - name: Pre-pull Docker images
+        env:
+          IMAGES: >-
+            ${{ matrix.search == 'searxng' && 'searxng/searxng' || '' }}
+            ${{ matrix.nuq == 'postgres' && 'postgres:17' || '' }}
+            ${{ matrix.nuq == 'fdb' && format('foundationdb/foundationdb:{0}', env.FDB_VERSION) || '' }}
+        run: |
+          for image in $IMAGES; do
+            for attempt in 1 2 3 4 5; do
+              docker pull "$image" && break
+              if [ "$attempt" -eq 5 ]; then
+                echo "::error::Failed to pull $image after $attempt attempts"
+                exit 1
+              fi
+              echo "::warning::Pull of $image failed (attempt $attempt), retrying in $((attempt * 10))s"
+              sleep $((attempt * 10))
+            done
+          done
+
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
         with:
           version: 11.4.0
@@ -332,7 +358,7 @@ jobs:
       - name: Run monitor bounded progress regression tests
         if: matrix.engine == 'fetch' && matrix.proxy == 'no-proxy' && matrix.nuq == 'postgres'
         run: |
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec postgres pg_isready -U postgres; then break; fi
             sleep 1
           done
@@ -345,8 +371,8 @@ jobs:
       - name: Start FoundationDB
         if: matrix.nuq == 'fdb'
         run: |
-          docker run -d --name fdb -p 4500:4500 -e FDB_NETWORKING_MODE=host foundationdb/foundationdb:${FDB_VERSION}
-          for i in $(seq 1 30); do
+          docker run -d --name fdb -p 4500:4500 -e FDB_NETWORKING_MODE=host "foundationdb/foundationdb:${FDB_VERSION}"
+          for _ in $(seq 1 30); do
             if docker exec fdb fdbcli --exec "status minimal" 2>/dev/null; then break; fi
             sleep 1
           done
