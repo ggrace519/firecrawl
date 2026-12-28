@@ -37,6 +37,8 @@ x-common-env: &common-env
   OPENAI_API_KEY: ${OPENAI_API_KEY}
   OPENAI_BASE_URL: ${OPENAI_BASE_URL}
   OPENAI_HEADERS: ${OPENAI_HEADERS}
+  # The API rejects an empty value here, so default to false.
+  ALLOW_LOCAL_WEBHOOKS: ${ALLOW_LOCAL_WEBHOOKS:-false}
   MODEL_NAME: ${MODEL_NAME}
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL}
   BULL_AUTH_KEY: ${BULL_AUTH_KEY}
