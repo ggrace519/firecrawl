@@ -423,3 +423,15 @@ describe("parseHtmlWithRules", () => {
     expect(elapsed).toBeLessThan(1000);
   });
 });
+
+describe("malformed page text", () => {
+  // GHSA-wp8c-jm64-5g84: parse5 < 8.1.1 throws a RangeError on this input.
+  it("parses consecutive lone low surrogates without throwing", () => {
+    const low = String.fromCharCode(0xdc_00);
+    const html = `<h1>x${low}${low}y</h1>`;
+
+    expect(parseHtmlWithRules(html, { title: "h1" })).toEqual({
+      title: `x${low}${low}y`,
+    });
+  });
+});
