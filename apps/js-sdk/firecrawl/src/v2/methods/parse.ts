@@ -16,7 +16,7 @@ function toUploadBlob(input: ParseFile["data"], contentType?: string): Blob {
   }
 
   if (typeof Buffer !== "undefined" && Buffer.isBuffer(input)) {
-    return new Blob([input], { type: contentType });
+    return new Blob([input as BlobPart], { type: contentType });
   }
 
   if (input instanceof ArrayBuffer) {
@@ -24,7 +24,7 @@ function toUploadBlob(input: ParseFile["data"], contentType?: string): Blob {
   }
 
   if (ArrayBuffer.isView(input)) {
-    return new Blob([input], { type: contentType });
+    return new Blob([input as BlobPart], { type: contentType });
   }
 
   if (typeof input === "string") {

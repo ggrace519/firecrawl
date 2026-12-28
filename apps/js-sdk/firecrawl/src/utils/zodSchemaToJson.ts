@@ -1,5 +1,11 @@
 import * as zod from "zod";
 
+/** Any Zod schema the SDK accepts and converts to JSON Schema (Zod 4 only). */
+export type AnyZodSchema = zod.ZodTypeAny;
+
+/** Output type of a Zod schema. */
+export type InferZodSchema<T> = T extends zod.ZodTypeAny ? zod.infer<T> : unknown;
+
 /**
  * Detects Zod schemas of either major version. Zod 3 schemas are still
  * detected so that zodSchemaToJsonSchema can reject them with a clear error

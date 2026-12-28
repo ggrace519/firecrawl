@@ -8,12 +8,15 @@ import { config } from "../../../config";
 import { getModel } from "../../../lib/generic-ai";
 import { contextUsOnly } from "../../../lib/request-context";
 import { service } from "../../../service";
+import { queryProviders } from "../../../service/llm-providers";
+import { LlmNotConfiguredError } from "../error";
 import { calculateCost, modelPriceByName } from "./llmExtract";
 import {
   parseMarkdownToSentences,
   assembleAnswer,
 } from "../../../lib/highlight-spans";
 import { aiTelemetry } from "../../../lib/ai-telemetry";
+import { isZeroDataRetentionActive } from "../../../lib/otel-tracer";
 
 const PROMPT_TAGS = /(<\/?)(query|page|lines)([\s>])/gi;
 function escapePromptTags(text: string): string {
@@ -21,12 +24,6 @@ function escapePromptTags(text: string): string {
 }
 
 const directQuoteIndicesSchema = z.array(z.unknown());
-
-// Prefer Vertex when registered and enabled; fall back to the google provider
-// when registered, or to OpenAI otherwise.
-function hasVertex(): boolean {
-  return service.llmProviders.get("vertex")?.enabled() ?? false;
-}
 
 const QUERY_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
@@ -37,32 +34,42 @@ const QUERY_PROVIDER_OPTIONS = {
   },
 };
 
-function buildQueryModelChain(): Array<{ name: string; provider: string }> {
-  const modelChain: Array<{ name: string; provider: string }> = [];
-  if (hasVertex()) {
-    modelChain.push({
-      name: QUERY_GEMINI_MODEL,
-      provider: "vertex",
-    });
-  } else if (service.llmProviders.get("google")?.enabled()) {
-    modelChain.push({
-      name: QUERY_GEMINI_MODEL,
-      provider: "google",
-    });
+// Only these providers may serve zero data retention requests.
+const ZDR_QUERY_PROVIDERS = new Set(["openai", "ollama"]);
+
+function isZeroDataRetention(meta: Meta): boolean {
+  return (
+    meta.internalOptions.zeroDataRetention === true ||
+    meta.ctx?.zeroDataRetention === true ||
+    isZeroDataRetentionActive()
+  );
+}
+
+function allowedQueryProviders(zeroDataRetention: boolean): Array<string> {
+  return queryProviders(service.llmProviders).filter(
+    provider => !zeroDataRetention || ZDR_QUERY_PROVIDERS.has(provider),
+  );
+}
+
+function buildQueryModelChain(
+  purpose: QueryPurpose,
+  zeroDataRetention: boolean,
+) {
+  if (
+    purpose === "query" &&
+    queryProviders(service.llmProviders).length === 0
+  ) {
+    throw new LlmNotConfiguredError(
+      "Query requires a configured LLM provider.",
+    );
   }
-  modelChain.push({
-    name: config.MODEL_NAME?.trim() || "gpt-4o-mini",
-    provider: service.llmProviders.get("ollama")?.enabled()
-      ? "ollama"
-      : "openai",
-  });
-  if (hasVertex()) {
-    modelChain.push({
-      name: QUERY_GEMINI_MODEL,
-      provider: "vertex",
-    });
-  }
-  return modelChain;
+  return allowedQueryProviders(zeroDataRetention).map(provider => ({
+    name:
+      provider === "vertex" || provider === "google"
+        ? QUERY_GEMINI_MODEL
+        : config.MODEL_NAME?.trim() || "gpt-4o-mini",
+    provider,
+  }));
 }
 
 // o200k_base, which gpt-4o-mini uses; a close enough estimate for Gemini to
@@ -227,7 +234,8 @@ ${escapePromptTags(indexedLines)}
     return cached;
   };
 
-  const modelChain = buildQueryModelChain();
+  const zeroDataRetention = isZeroDataRetention(meta);
+  const modelChain = buildQueryModelChain(purpose, zeroDataRetention);
 
   for (const { name, provider } of modelChain) {
     meta.abort.throwIfAborted();
@@ -243,7 +251,7 @@ ${escapePromptTags(indexedLines)}
         abortSignal: meta.abort.asSignal(),
         providerOptions: QUERY_PROVIDER_OPTIONS,
         telemetry: aiTelemetry({
-          isEnabled: true,
+          isEnabled: !zeroDataRetention,
           functionId:
             purpose === "highlights"
               ? "performQuery/highlights"
@@ -354,7 +362,8 @@ ${escapePromptTags(fitted.text)}
     return cached;
   };
 
-  const modelChain = buildQueryModelChain();
+  const zeroDataRetention = isZeroDataRetention(meta);
+  const modelChain = buildQueryModelChain("query", zeroDataRetention);
 
   for (const { name, provider } of modelChain) {
     meta.abort.throwIfAborted();
@@ -370,7 +379,7 @@ ${escapePromptTags(fitted.text)}
         abortSignal: meta.abort.asSignal(),
         providerOptions: QUERY_PROVIDER_OPTIONS,
         telemetry: aiTelemetry({
-          isEnabled: true,
+          isEnabled: !zeroDataRetention,
           functionId: "performQuery/freeform",
           metadata: {
             scrapeId: meta.id,
@@ -432,7 +441,7 @@ export async function performQuery(
     return document;
   }
 
-  if (meta.internalOptions.zeroDataRetention) {
+  if (isZeroDataRetention(meta) && allowedQueryProviders(true).length === 0) {
     document.warning =
       "Query mode is not supported with zero data retention." +
       (document.warning ? " " + document.warning : "");
